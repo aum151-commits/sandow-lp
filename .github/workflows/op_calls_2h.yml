@@ -34,6 +34,10 @@ on:
 env:
   TZ: Europe/Moscow
 
+concurrency:
+  group: sales-call-report-delivery
+  cancel-in-progress: false
+
 jobs:
   report:
     runs-on: ubuntu-latest
