@@ -111,6 +111,7 @@ jobs:
       - name: Собрать и отправить отчёт
         working-directory: work/rpa
         env:
+          TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
           # Читатель журнала АТС: сессия просрочена — войдёт по логину и паролю.
           BEELINE_PBX_LOGIN: ${{ secrets.BEELINE_PBX_LOGIN }}
           BEELINE_PBX_PASSWORD: ${{ secrets.BEELINE_PBX_PASSWORD }}
