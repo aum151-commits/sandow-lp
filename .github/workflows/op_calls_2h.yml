@@ -19,6 +19,10 @@ on:
         description: 'Только показать текст, в группу не отправлять'
         type: boolean
         default: false
+      preview:
+        description: 'Проверка доставки: отправить Ольге в личку, в группу не отправлять'
+        type: boolean
+        default: false
 
 # Скрипты написаны для московского времени: срез «за два часа», границы смен.
 env:
@@ -84,6 +88,8 @@ jobs:
         run: |
           if [ "${{ inputs.dry }}" = "true" ]; then
             python -m src.rpa.op_calls_report --dry --слот
+          elif [ "${{ inputs.preview }}" = "true" ]; then
+            python -m src.rpa.op_calls_report --preview --слот
           else
             python -m src.rpa.op_calls_report --слот
           fi
