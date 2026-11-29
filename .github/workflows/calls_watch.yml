@@ -117,6 +117,31 @@ jobs:
           LOOKUP_TOKEN: ${{ secrets.LOOKUP_TOKEN }}
         run: python -m src.rpa.night_calls_report
 
+      - name: Отчёт по звонкам ОП, если подошёл двухчасовой срез
+        # 29.11.2026. У отчёта ОП есть свой рабочий процесс (op_calls_2h.yml),
+        # но расписание самого GitHub его пропустило: отчёт за 16:00 не
+        # запустился ни разу, хотя стоит cron на 13:00 UTC — Ольга снова
+        # увидела тишину в «Отделе продаж SF». Этот сторож ходит каждые
+        # 10 минут по будильнику (он точный), поэтому рабочую минуту даём ему.
+        # Модуль сам решает, пора ли: отправляет только в первые полчаса после
+        # 12, 14, 16, 18, 20 или 22 часов и молчит, если срез уже отправлен.
+        working-directory: work
+        continue-on-error: true
+        env:
+          TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          BEELINE_PBX_LOGIN: ${{ secrets.BEELINE_PBX_LOGIN }}
+          BEELINE_PBX_PASSWORD: ${{ secrets.BEELINE_PBX_PASSWORD }}
+          GOOGLE_SHEETS_SA_KEY: ${{ secrets.GOOGLE_SHEETS_SA_KEY }}
+          OP_CALLS_GROUP_CHAT: ${{ secrets.TELEGRAM_CHAT_ID_OP_GROUP }}
+          TELEGRAM_REPORT_BOT_TOKEN: ${{ secrets.TELEGRAM_REPORT_BOT_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN_MARKETING }}
+        run: |
+          # Отметку об отправке читаем свежую: прогоны идут каждые 10 минут,
+          # и клон, сделанный до предыдущего коммита, показал бы «не отправлен».
+          git fetch --depth 1 "https://x-access-token:${TOKEN}@github.com/aum151-commits/sandow-automation.git" main 2>/dev/null || true
+          git reset --hard FETCH_HEAD 2>/dev/null || true
+          cd rpa && python -m src.rpa.op_calls_report --если-пора --слот
+
       - name: Вернуть состояние
         working-directory: work
         if: always()
