@@ -134,7 +134,9 @@ jobs:
         run: |
           git config user.name "Sandow Bot"
           git config user.email "bot@sandowfitness.ru"
-          git add -A rpa/data/op_calls_report_state.json rpa/data/op_calls_report_failures.json 2>/dev/null || true
+          for state in rpa/data/op_calls_report_state.json rpa/data/op_calls_report_failures.json; do
+            if [ -f "$state" ]; then git add -- "$state"; fi
+          done
           git diff --staged --quiet && exit 0
           git commit -m "Звонки ОП: отметка об отправке"
           # Задачи идут одновременно и пишут состояние в один репозиторий: кто
