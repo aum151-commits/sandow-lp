@@ -1,0 +1,108 @@
+# Отчёт по исходящим звонкам каждые два часа — 12, 14, 16, 18, 20 и 22 по Москве.
+#
+# Почему в облаке. До 29.11.2026 отчёт собирала задача планировщика на ноутбуке
+# Ольги. В 14:00 отчёт в «Отдел продаж SF» не пришёл: задача не имеет права
+# запускаться при питании от батареи, а ноутбук был не в сети. Просьба Ольги:
+# «можно настроить уже! и чтобы не зависело от ноутбука моего!». Теперь отчёт
+# идёт с раннера GitHub — ноутбук может быть выключен.
+#
+# Формат сообщения заморожен (Ольга, 28.11.2026): меняется только по её слову.
+name: Звонки ОП — отчёт каждые 2 часа
+
+on:
+  schedule:
+    # 09, 11, 13, 15, 17 и 19 по UTC — это 12, 14, 16, 18, 20 и 22 по Москве.
+    - cron: '0 9,11,13,15,17,19 * * *'
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: 'Только показать текст, в группу не отправлять'
+        type: boolean
+        default: false
+
+# Скрипты написаны для московского времени: срез «за два часа», границы смен.
+env:
+  TZ: Europe/Moscow
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Взять код
+        env:
+          TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: |
+          git clone --depth 1 \
+            "https://x-access-token:${TOKEN}@github.com/aum151-commits/sandow-automation.git" work
+
+      - name: Поставить зависимости
+        working-directory: work/rpa
+        run: |
+          pip install --quiet requests playwright python-dotenv openpyxl google-auth
+          playwright install --with-deps chromium
+
+      - name: Разложить сессию АТС
+        working-directory: work/rpa
+        env:
+          BEELINE_STORAGE_STATE: ${{ secrets.BEELINE_STORAGE_STATE }}
+        run: |
+          mkdir -p data
+          python - <<'PY'
+          import base64, os, pathlib
+          значение = os.environ.get("BEELINE_STORAGE_STATE", "").strip()
+          готовая = pathlib.Path("data/beeline_storage_state.json")
+          if готовая.exists() and готовая.stat().st_size > 100:
+              print("сессия уже в репозитории — секрет не используем")
+          elif значение:
+              данные = base64.b64decode(значение)
+              if not данные.lstrip().startswith(b"{"):
+                  данные = значение.encode("utf-8")
+              готовая.write_bytes(данные)
+              print("сессия АТС разложена")
+          else:
+              print("сессии АТС нет — вход пойдёт по логину и паролю")
+          PY
+
+      - name: Собрать и отправить отчёт
+        working-directory: work/rpa
+        env:
+          # Читатель журнала АТС: сессия просрочена — войдёт по логину и паролю.
+          BEELINE_PBX_LOGIN: ${{ secrets.BEELINE_PBX_LOGIN }}
+          BEELINE_PBX_PASSWORD: ${{ secrets.BEELINE_PBX_PASSWORD }}
+          # График смен из книги «График менеджеров» (служебный аккаунт Google).
+          GOOGLE_SHEETS_SA_KEY: ${{ secrets.GOOGLE_SHEETS_SA_KEY }}
+          # Рабочая группа «Отдел продаж SF» и бот @SandowanalyticBot.
+          OP_CALLS_GROUP_CHAT: ${{ secrets.TELEGRAM_CHAT_ID_OP_GROUP }}
+          TELEGRAM_REPORT_BOT_TOKEN: ${{ secrets.TELEGRAM_REPORT_BOT_TOKEN }}
+          # Личный чат Ольги — только для сообщения «отчёт не ушёл».
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          if [ "${{ inputs.dry }}" = "true" ]; then
+            python -m src.rpa.op_calls_report --dry --слот
+          else
+            python -m src.rpa.op_calls_report --слот
+          fi
+
+      - name: Вернуть отметку об отправке
+        working-directory: work
+        if: always()
+        env:
+          TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: |
+          git config user.name "Sandow Bot"
+          git config user.email "bot@sandowfitness.ru"
+          git add -A rpa/data/op_calls_report_state.json rpa/data/op_calls_report_failures.json 2>/dev/null || true
+          git diff --staged --quiet && exit 0
+          git commit -m "Звонки ОП: отметка об отправке"
+          # Задачи идут одновременно и пишут состояние в один репозиторий: кто
+          # пришёл вторым, получал отказ «fetch first» и терял свою запись —
+          # тогда следующий запуск слал тот же отчёт заново.
+          git push "https://x-access-token:${TOKEN}@github.com/aum151-commits/sandow-automation.git" HEAD:main || (
+            git pull --rebase "https://x-access-token:${TOKEN}@github.com/aum151-commits/sandow-automation.git" main &&
+            git push "https://x-access-token:${TOKEN}@github.com/aum151-commits/sandow-automation.git" HEAD:main
+          )
