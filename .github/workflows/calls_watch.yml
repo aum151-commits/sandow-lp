@@ -138,8 +138,10 @@ jobs:
         run: |
           # Отметку об отправке читаем свежую: прогоны идут каждые 10 минут,
           # и клон, сделанный до предыдущего коммита, показал бы «не отправлен».
+          # Берём ровно один файл: полный `git reset --hard` уничтожил бы
+          # несохранённые отметки самого сторожа, и он повторил бы уведомления.
           git fetch --depth 1 "https://x-access-token:${TOKEN}@github.com/aum151-commits/sandow-automation.git" main 2>/dev/null || true
-          git reset --hard FETCH_HEAD 2>/dev/null || true
+          git checkout FETCH_HEAD -- rpa/data/op_calls_report_state.json 2>/dev/null || true
           cd rpa && python -m src.rpa.op_calls_report --если-пора --слот
 
       - name: Вернуть состояние
