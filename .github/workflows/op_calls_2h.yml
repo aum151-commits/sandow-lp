@@ -72,6 +72,32 @@ jobs:
               print("сессии АТС нет — вход пойдёт по логину и паролю")
           PY
 
+      - name: Проверить адрес рабочей группы
+        # Чтение, а не отправка: getChat только спрашивает, жив ли адрес и как
+        # называется чат, — в группе от этого ничего не появляется. Нужно,
+        # чтобы опечатка в адресе группы вылезла в журнале, а не выяснилась
+        # вечером по вопросу Ольги. Сбой проверки прогон не останавливает.
+        continue-on-error: true
+        working-directory: work/rpa
+        env:
+          OP_CALLS_GROUP_CHAT: ${{ secrets.TELEGRAM_CHAT_ID_OP_GROUP }}
+          TELEGRAM_REPORT_BOT_TOKEN: ${{ secrets.TELEGRAM_REPORT_BOT_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os, requests
+          chat = os.environ.get("OP_CALLS_GROUP_CHAT", "").strip()
+          token = os.environ.get("TELEGRAM_REPORT_BOT_TOKEN", "").strip()
+          if not chat or not token:
+              print("адрес группы или ключ бота не заданы")
+              raise SystemExit(0)
+          r = requests.get(f"https://api.telegram.org/bot{token}/getChat",
+                           params={"chat_id": chat}, timeout=40).json()
+          res = r.get("result") or {}
+          print("группа:", res.get("title") or res.get("type") or r.get("description"))
+          print("бот:", requests.get(f"https://api.telegram.org/bot{token}/getMe",
+                                     timeout=40).json().get("result", {}).get("username"))
+          PY
+
       - name: Собрать и отправить отчёт
         working-directory: work/rpa
         env:
