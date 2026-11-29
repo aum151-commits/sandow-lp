@@ -35,7 +35,7 @@ env:
   TZ: Europe/Moscow
 
 concurrency:
-  group: sales-call-report-delivery
+  group: dedicated-sales-call-report-delivery
   cancel-in-progress: false
 
 jobs:
@@ -128,7 +128,7 @@ jobs:
           elif [ "${{ inputs.preview }}" = "true" ]; then
             python -m src.rpa.op_calls_report --preview --слот
           else
-            python -m src.rpa.op_calls_report --слот
+            python -m src.rpa.op_calls_report --если-пора --окно 60 --слот
           fi
 
       - name: Вернуть отметку об отправке

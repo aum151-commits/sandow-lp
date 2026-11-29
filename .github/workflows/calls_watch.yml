@@ -122,6 +122,7 @@ jobs:
         run: python -m src.rpa.night_calls_report
 
       - name: Отчёт по звонкам ОП, если подошёл двухчасовой срез
+        if: ${{ false }} # Replaced by the dedicated alarm-driven workflow.
         # 29.11.2026. У отчёта ОП есть свой рабочий процесс (op_calls_2h.yml),
         # но расписание самого GitHub его пропустило: отчёт за 16:00 не
         # запустился ни разу, хотя стоит cron на 13:00 UTC — Ольга снова
