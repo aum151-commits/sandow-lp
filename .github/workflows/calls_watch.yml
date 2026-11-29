@@ -40,7 +40,7 @@ jobs:
       - name: Поставить зависимости
         working-directory: work/rpa
         run: |
-          pip install requests playwright python-dotenv openpyxl beautifulsoup4
+          pip install requests playwright python-dotenv openpyxl beautifulsoup4 google-auth cryptography requests-oauthlib cachetools pyasn1-modules rsa
           playwright install --with-deps chromium
 
       - name: Разложить сессию АТС
