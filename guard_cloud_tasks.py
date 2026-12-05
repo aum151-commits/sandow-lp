@@ -106,7 +106,12 @@ def есть_расписание(репо: str, путь: str, кэш: dict) ->
                          headers={**ЗАГОЛОВКИ, "Accept": "application/vnd.github.raw+json"},
                          timeout=40)
         текст = r.text if r.status_code == 200 else ""
-        кэш[ключ] = ("schedule:" in текст and "cron:" in текст)
+        # Ignore commented-out schedules and explanatory comments.
+        lines = [line.lstrip() for line in текст.splitlines()
+                 if not line.lstrip().startswith("#")]
+        has_schedule = any(line.startswith("schedule:") for line in lines)
+        has_cron = any(line.startswith(("- cron:", "cron:")) for line in lines)
+        кэш[ключ] = has_schedule and has_cron
     return кэш[ключ]
 
 
