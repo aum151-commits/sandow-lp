@@ -1,0 +1,115 @@
+# Слежение за телефонией Билайна: сообщить куратору, когда АТС снова ответит.
+#
+# Повод 08.12.2026: вечером облачная АТС Билайна перестала отвечать — и с
+# ноутбука, и из облака, на подключении (соединение не устанавливается).
+# Входящие на номер клуба при этом не работают. Куратор попросила следить
+# и сказать, когда связь вернётся.
+#
+# Задача ничего не читает в кабинете и ничего в нём не меняет: только
+# проверяет, принимает ли сервер соединение. Пишет ОДНО сообщение в личный
+# чат — в момент, когда связь вернулась (правило: проверки идут только
+# куратору в личку).
+name: АТС Билайн — слежение
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+env:
+  TZ: Europe/Moscow
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atc-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Поставить запросы
+        run: pip install --quiet requests
+
+      - name: Проверить связь с АТС и сообщить о возврате
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN_MARKETING }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python - <<'PY'
+          import json, os, pathlib, time
+          import requests
+
+          state_path = pathlib.Path("atc_watch_state.json")
+          try:
+              state = json.loads(state_path.read_text(encoding="utf-8"))
+          except Exception:
+              state = {}
+          was = state.get("связь")  # "есть" | "нет" | None
+          print("прошлое состояние:", was)
+
+          hosts = ["https://cloudpbx.beeline.ru/new/"]
+          ok = False
+          reason = ""
+          for url in hosts:
+              for attempt in (1, 2, 3):
+                  try:
+                      r = requests.get(url, timeout=20,
+                                       headers={"User-Agent": "Mozilla/5.0"})
+                      if r.status_code < 500:
+                          ok = True
+                          reason = f"ответ {r.status_code}, {len(r.content)} байт"
+                          break
+                      reason = f"ответ {r.status_code}"
+                  except Exception as e:
+                      reason = type(e).__name__
+                  time.sleep(5)
+              if ok:
+                  break
+
+          now = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())
+          print("связь:", "есть" if ok else "нет", "|", reason, "|", now + " UTC")
+
+          state_path.write_text(json.dumps(
+              {"связь": "есть" if ok else "нет", "проверено": now,
+               "причина": reason}, ensure_ascii=False, indent=1),
+              encoding="utf-8")
+
+          токен = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+          чат = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+          if ok and was == "нет" and токен and чат:
+              текст = ("Телефония Билайн снова отвечает. Можно звонить "
+                       "в поддержку и разбираться с номерами клуба.")
+              try:
+                  r = requests.post(
+                      f"https://api.telegram.org/bot{токен}/sendMessage",
+                      json={"chat_id": чат, "text": текст}, timeout=40)
+                  print("сообщение отправлено:", r.status_code,
+                          (r.json() or {}).get("ok"))
+              except Exception as e:
+                  print("сообщение не ушло:", type(e).__name__)
+          else:
+              print("сообщение не нужно:", "связь есть" if ok else "связи нет")
+          PY
+
+      - name: Запомнить состояние
+        if: always()
+        run: |
+          git config user.name "Sandow Bot"
+          git config user.email "bot@sandowfitness.ru"
+          git add atc_watch_state.json 2>/dev/null || true
+          git diff --staged --quiet || (
+            git commit -m "Слежение за АТС: обновлено состояние" &&
+            git push
+          )
