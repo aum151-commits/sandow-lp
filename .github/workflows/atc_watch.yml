@@ -1,14 +1,15 @@
 # Слежение за телефонией Билайна: сообщить куратору, когда АТС снова ответит.
 #
-# Повод 08.12.2026: вечером облачная АТС Билайна перестала отвечать — и с
-# ноутбука, и из облака, на подключении (соединение не устанавливается).
-# Входящие на номер клуба при этом не работают. Куратор попросила следить
-# и сказать, когда связь вернётся.
+# Повод 08.12.2026: вечером перестал отвечать кабинет облачной АТС Билайна —
+# с ноутбука не открывается ничего, из облака страница отвечает, а запросы
+# к самому кабинету (журнал звонков) обрываются по таймауту. Входящие на
+# номер клуба при этом не работают. Куратор попросила следить и сказать,
+# когда связь вернётся.
 #
 # Задача ничего не читает в кабинете и ничего в нём не меняет: только
-# проверяет, принимает ли сервер соединение. Пишет ОДНО сообщение в личный
-# чат — в момент, когда связь вернулась (правило: проверки идут только
-# куратору в личку).
+# проверяет, принимает ли сервер соединение и отвечает ли журнал звонков.
+# Пишет ОДНО сообщение в личный чат — в момент, когда журнал снова отвечает
+# (правило: проверки идут только куратору в личку).
 name: АТС Билайн — слежение
 
 on:
@@ -56,41 +57,58 @@ jobs:
               state = json.loads(state_path.read_text(encoding="utf-8"))
           except Exception:
               state = {}
-          was = state.get("связь")  # "есть" | "нет" | None
-          print("прошлое состояние:", was)
+          was = state.get("журнал")  # "есть" | "нет" | None
+          print("прошлое состояние журнала:", was)
 
-          hosts = ["https://cloudpbx.beeline.ru/new/"]
+          headers = {"User-Agent": "Mozilla/5.0",
+                     "Accept": "application/json",
+                     "Referer": "https://cloudpbx.beeline.ru/new/"}
+
+          # 1. Страница кабинета — жива ли вообще служба
+          страница = ""
+          try:
+              r = requests.get("https://cloudpbx.beeline.ru/new/",
+                               timeout=20, headers=headers)
+              страница = f"ответ {r.status_code}"
+          except Exception as e:
+              страница = type(e).__name__
+          print("страница:", страница)
+
+          # 2. Журнал звонков — это и есть кабинет: по нему видно, что
+          # служба работает, а не только отдаёт пустую страницу
+          журнал = ""
           ok = False
-          reason = ""
-          for url in hosts:
-              for attempt in (1, 2, 3):
-                  try:
-                      r = requests.get(url, timeout=20,
-                                       headers={"User-Agent": "Mozilla/5.0"})
-                      if r.status_code < 500:
-                          ok = True
-                          reason = f"ответ {r.status_code}, {len(r.content)} байт"
-                          break
-                      reason = f"ответ {r.status_code}"
-                  except Exception as e:
-                      reason = type(e).__name__
-                  time.sleep(5)
-              if ok:
-                  break
+          api = ("https://cloudpbx.beeline.ru/application/cabinet/appts/stat"
+                 "/cdrStatisticsService/recordsChart")
+          тело = {"recordIdClient": 10434564563, "from": 0, "to": 1,
+                  "offset": 0, "limit": 1, "searchNumber": None,
+                  "sortDirection": "DESC", "inboundPhones": [],
+                  "duration": None, "direction": None, "status": None,
+                  "reportInterval": None, "tzOffset": 10800000}
+          for попытка in (1, 2):
+              try:
+                  r = requests.post(api, json=тело, timeout=25, headers=headers)
+                  if r.status_code == 200:
+                      ok = True
+                      журнал = "отвечает"
+                      break
+                  журнал = f"ответ {r.status_code}"
+              except Exception as e:
+                  журнал = type(e).__name__
+              time.sleep(5)
+          print("журнал:", журнал)
 
           now = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())
-          print("связь:", "есть" if ok else "нет", "|", reason, "|", now + " UTC")
-
           state_path.write_text(json.dumps(
-              {"связь": "есть" if ok else "нет", "проверено": now,
-               "причина": reason}, ensure_ascii=False, indent=1),
-              encoding="utf-8")
+              {"журнал": "есть" if ok else "нет",
+               "страница": страница, "проверено": now},
+              ensure_ascii=False, indent=1), encoding="utf-8")
 
           токен = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
           чат = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
           if ok and was == "нет" and токен and чат:
-              текст = ("Телефония Билайн снова отвечает. Можно звонить "
-                       "в поддержку и разбираться с номерами клуба.")
+              текст = ("Телефония Билайн снова отвечает: кабинет АТС открылся. "
+                       "Можно звонить в поддержку и разбираться с номерами клуба.")
               try:
                   r = requests.post(
                       f"https://api.telegram.org/bot{токен}/sendMessage",
@@ -100,7 +118,7 @@ jobs:
               except Exception as e:
                   print("сообщение не ушло:", type(e).__name__)
           else:
-              print("сообщение не нужно:", "связь есть" if ok else "связи нет")
+              print("сообщение не нужно")
           PY
 
       - name: Запомнить состояние
