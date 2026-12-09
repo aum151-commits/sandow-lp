@@ -2347,37 +2347,3 @@
   w.SandowAttribution = {version:VERSION, fields:fields, prepare:prepare, accepted:accepted, links:botLinksIn, click:clickBotLink, snapshot:function () { return JSON.parse(JSON.stringify(state)); }};
 })();
 /* SNDW_ATTRIBUTION_END */
-
-/* ---- ВРЕМЕННО 08.12.2026: городской номер не работает (авария облачной АТС
-   Билайна). Подменяем номер на рабочем мобильном прямо на странице, чтобы
-   все страницы сайта и Тильды показывали живой номер без правки сотни блоков.
-   Удалить этот блок целиком, когда номер восстановят. Возврат — тоже. ---- */
-(function () {
-  var СТАРЫЙ_ПОЛНЫЙ = '+7 (495) 795-69-57';
-  var НОВЫЙ_ПОЛНЫЙ = '+7 (967) 210-83-51';
-  function подменить() {
-    var ссылки = document.querySelectorAll('a[href*="74957956957"]');
-    for (var i = 0; i < ссылки.length; i++) {
-      var href = ссылки[i].getAttribute('href') || '';
-      ссылки[i].setAttribute('href', href.split('74957956957').join('79672108351'));
-    }
-    if (!document.body) return;
-    var обход = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
-    var узлы = [], узел;
-    while ((узел = обход.nextNode())) {
-      if (узел.nodeValue && узел.nodeValue.indexOf('795-69-57') > -1) узлы.push(узел);
-    }
-    for (var k = 0; k < узлы.length; k++) {
-      узлы[k].nodeValue = узлы[k].nodeValue
-        .split(СТАРЫЙ_ПОЛНЫЙ).join(НОВЫЙ_ПОЛНЫЙ)
-        .split('795-69-57').join('210-83-51');
-    }
-  }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', подменить);
-  } else {
-    подменить();
-  }
-  setTimeout(подменить, 1200);
-  setTimeout(подменить, 3500);
-})();
