@@ -115,6 +115,8 @@ jobs:
           # Читатель журнала АТС: сессия просрочена — войдёт по логину и паролю.
           BEELINE_PBX_LOGIN: ${{ secrets.BEELINE_PBX_LOGIN }}
           BEELINE_PBX_PASSWORD: ${{ secrets.BEELINE_PBX_PASSWORD }}
+          # Служебный доступ к АТС: работает, когда кабинет лежит на техработах.
+          BEELINE_API_TOKEN: ${{ secrets.BEELINE_API_TOKEN }}
           # График смен из книги «График менеджеров» (служебный аккаунт Google).
           GOOGLE_SHEETS_SA_KEY: ${{ secrets.GOOGLE_SHEETS_SA_KEY }}
           # Рабочая группа «Отдел продаж SF» и бот @SandowanalyticBot.
