@@ -77,6 +77,7 @@ jobs:
         continue-on-error: true
         env:
           BEELINE_PBX_LOGIN: ${{ secrets.BEELINE_PBX_LOGIN }}
+          BEELINE_API_TOKEN: ${{ secrets.BEELINE_API_TOKEN }}
           BEELINE_PBX_PASSWORD: ${{ secrets.BEELINE_PBX_PASSWORD }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN_MARKETING }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -104,6 +105,7 @@ jobs:
         continue-on-error: true
         env:
           BEELINE_PBX_LOGIN: ${{ secrets.BEELINE_PBX_LOGIN }}
+          BEELINE_API_TOKEN: ${{ secrets.BEELINE_API_TOKEN }}
           BEELINE_PBX_PASSWORD: ${{ secrets.BEELINE_PBX_PASSWORD }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN_MARKETING }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -135,6 +137,7 @@ jobs:
         env:
           TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
           BEELINE_PBX_LOGIN: ${{ secrets.BEELINE_PBX_LOGIN }}
+          BEELINE_API_TOKEN: ${{ secrets.BEELINE_API_TOKEN }}
           BEELINE_PBX_PASSWORD: ${{ secrets.BEELINE_PBX_PASSWORD }}
           GOOGLE_SHEETS_SA_KEY: ${{ secrets.GOOGLE_SHEETS_SA_KEY }}
           OP_CALLS_GROUP_CHAT: ${{ secrets.TELEGRAM_CHAT_ID_OP_GROUP }}
