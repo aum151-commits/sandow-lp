@@ -10,9 +10,9 @@
 name: Образы сервисов в Яндекс Облако
 
 on:
+  # Images are built manually only when service code changes. A nightly rebuild
+  # created hundreds of identical images and unnecessary registry charges.
   workflow_dispatch:
-  schedule:
-    - cron: '0 2 * * *'      # ночью, чтобы правки доезжали сами
 
 env:
   TZ: Europe/Moscow
