@@ -25,6 +25,10 @@ on:
 env:
   TZ: Europe/Moscow
 
+concurrency:
+  group: yandex-requests
+  cancel-in-progress: false
+
 jobs:
   requests:
     runs-on: ubuntu-latest
@@ -35,6 +39,7 @@ jobs:
           python-version: '3.12'
 
       - name: Взять код и состояние из приватного репозитория
+        id: checkout_private
         env:
           TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: |
@@ -61,16 +66,21 @@ jobs:
           YC_S3_SECRET: ${{ secrets.YC_S3_SECRET }}
         run: python report_requests.py
 
-      - name: Вернуть список обработанных заявок в приватный репозиторий
+      - name: Вернуть состояние заявок в приватный репозиторий
+        if: ${{ always() && steps.checkout_private.outcome == 'success' }}
         working-directory: work
         env:
           TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: |
           git config user.name "Sandow Bot"
           git config user.email "bot@sandowfitness.ru"
+          if [ ! -f requests_state.json ]; then
+            echo "нет нового файла состояния"
+            exit 0
+          fi
           git add requests_state.json
           git diff --staged --quiet || (
-            git commit -m "Список обработанных заявок" &&
+            git commit -m "Состояние очереди заявок" &&
             # Задачи идут одновременно и пишут состояние в один репозиторий.
             # Кто пришёл вторым, получал отказ «fetch first» и терял свою
             # запись — тогда следующий запуск слал те же уведомления заново.
